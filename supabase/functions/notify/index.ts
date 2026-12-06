@@ -1,6 +1,6 @@
 // Edge Function "notify": sends the club e-mails (through Brevo) and deletes accounts.
 // Secrets needed: BREVO_API_KEY, MAIL_FROM (an address verified as a sender in Brevo).
-// Kinds: welcome | registered | paid | delete
+// Kinds: welcome | registered | paid | cancelled | delete
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const LOGO = "https://pintouch44.github.io/sq-padel-club/icon-192.png";
@@ -23,6 +23,7 @@ const T: Record<string, Record<string, string>> = {
     rTwint: "Tu as choisi TWINT : envoie le montant au", rBank: "Tu as choisi le virement. IBAN", rHolder: "Titulaire", rRef: "Message / référence à indiquer",
     rAfter: "Dès que les organisateurs ont reçu ton paiement, tu reçois un e-mail de confirmation.",
     pSub: "Inscription confirmée", pTitle: "Inscription confirmée", pBody: "Nous avons bien reçu ton paiement. Tu es confirmé pour", pBye: "À bientôt sur le court !",
+    cSub: "Inscription annulée", cTitle: "Inscription annulée", cBody: "Ton inscription a bien été annulée pour", cRefund: "Le montant payé te sera remboursé par les organisateurs.", cNone: "Aucun montant n’est dû.", cLate: "Le délai d’annulation étant dépassé, l’inscription n’est pas remboursable.", cBye: "On espère te revoir bientôt !",
     dSub: "Ton compte a été supprimé", dTitle: "Compte supprimé", dBody: "Ton compte et toutes tes données (profil et réservations) ont été effacés définitivement. Si tu n’es pas à l’origine de cette suppression, réponds à ce message.",
   },
   de: {
@@ -34,6 +35,7 @@ const T: Record<string, Record<string, string>> = {
     rTwint: "Du hast TWINT gewählt: sende den Betrag an", rBank: "Du hast Überweisung gewählt. IBAN", rHolder: "Kontoinhaber", rRef: "Mitteilung / Referenz",
     rAfter: "Sobald die Organisatoren deine Zahlung erhalten haben, bekommst du eine Bestätigungs-E-Mail.",
     pSub: "Anmeldung bestätigt", pTitle: "Anmeldung bestätigt", pBody: "Wir haben deine Zahlung erhalten. Du bist bestätigt für", pBye: "Bis bald auf dem Court!",
+    cSub: "Anmeldung storniert", cTitle: "Anmeldung storniert", cBody: "Deine Anmeldung wurde storniert für", cRefund: "Der bezahlte Betrag wird dir von den Organisatoren zurückerstattet.", cNone: "Es ist nichts zu bezahlen.", cLate: "Die Stornierungsfrist ist abgelaufen, die Anmeldung wird nicht erstattet.", cBye: "Wir hoffen, dich bald wiederzusehen!",
     dSub: "Dein Konto wurde gelöscht", dTitle: "Konto gelöscht", dBody: "Dein Konto und alle deine Daten (Profil und Buchungen) wurden endgültig gelöscht. Falls du das nicht warst, antworte auf diese Nachricht.",
   },
   en: {
@@ -45,6 +47,7 @@ const T: Record<string, Record<string, string>> = {
     rTwint: "You chose TWINT: send the amount to", rBank: "You chose bank transfer. IBAN", rHolder: "Account holder", rRef: "Message / reference to write",
     rAfter: "As soon as the organisers have received your payment, you will get a confirmation e-mail.",
     pSub: "Registration confirmed", pTitle: "Registration confirmed", pBody: "We have received your payment. You are confirmed for", pBye: "See you on court!",
+    cSub: "Registration cancelled", cTitle: "Registration cancelled", cBody: "Your registration has been cancelled for", cRefund: "The organisers will refund the amount you paid.", cNone: "Nothing is owed.", cLate: "The cancellation deadline had passed, so this registration is non-refundable.", cBye: "We hope to see you soon!",
     dSub: "Your account has been deleted", dTitle: "Account deleted", dBody: "Your account and all your data (profile and bookings) have been permanently erased. If you did not ask for this, reply to this message.",
   },
 };
@@ -117,6 +120,8 @@ Deno.serve(async (req) => {
       if (caller.id !== b.uid) return json({ error: "forbidden" }, 403);
     } else if (kind === "paid") {
       if (!((await asUser.rpc("is_admin_for", { sp: b.sport || "padel" })).data === true) || b.payment !== "paid") return json({ error: "forbidden" }, 403);
+    } else if (kind === "cancelled") {
+      if (caller.id !== b.uid || b.status !== "cancelled") return json({ error: "forbidden" }, 403);
     } else return json({ error: "bad kind" }, 400);
 
     const { data: club } = await admin.from("club").select("data").eq("id", "state").maybeSingle();
@@ -138,8 +143,13 @@ Deno.serve(async (req) => {
         : k === "Bank transfer" ? `<p>${t.rBank}: <b>${esc(pay.bank?.iban)}</b><br>${t.rHolder}: ${esc(pay.bank?.holder)}<br>${t.rRef}: <b>${esc(ref)}</b></p>` : "";
       const inner = `<p>${t.hi} ${esc(b.first)},</p><p>${t.rState}</p>${eventBox}<p>${t.rAmount}: <b>CHF ${esc(b.total)}</b></p>${how}<p style="color:#666">${t.rAfter}</p>`;
       await sendMail(to, `${t.rSub} · ${title}`, layout(t.rTitle, inner, t, url));
+    } else if (kind === "cancelled") {
+      const paid = b.payment === "paid";
+      const note = paid ? (b.refundDue ? t.cRefund : t.cLate) : t.cNone;
+      const inner = `<p>${t.hi} ${esc(b.first)},</p><p>${t.cBody}</p>${eventBox}<p>${note}</p><p>${t.cBye}</p>`;
+      await sendMail(to, `${t.cSub} · ${title}`, layout(t.cTitle, inner, t, url));
     } else {
-      const inner = `<p>${t.hi} ${esc(b.first)},</p><p>${t.pBody}</p>${eventBox}<p>${t.pBye}</p>`;
+      const inner = `<p>${t.hi} ${esc(b.first)},</p><p>${t.pBody</p>${eventBox}<p>${t.pBye}</p>`;
       await sendMail(to, `${t.pSub} · ${title}`, layout(t.pTitle, inner, t, url));
     }
     return json({ ok: true });

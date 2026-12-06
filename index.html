@@ -1177,7 +1177,7 @@ const chev='<svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColo
 function courtSVG(stroke,op){return '<svg class="lines" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-opacity="'+(op||.35)+'" stroke-width="2"><rect x="40" y="20" width="320" height="160"/><path d="M200 10v180M88 20v160M312 20v160M88 100h224"/></g></svg>';}
 
 /* ---------- i18n scaffold (EN live, FR prepared) ---------- */
-(function(){try{const m=/[?&]ref=(SQ-[0-9A-Fa-f]{6})/.exec(location.search);if(m)localStorage.setItem("sqpc-ref",m[1].toUpperCase());}catch(err){}})();const APP_VERSION="0.48";
+(function(){try{const m=/[?&]ref=(SQ-[0-9A-Fa-f]{6})/.exec(location.search);if(m)localStorage.setItem("sqpc-ref",m[1].toUpperCase());}catch(err){}})();const APP_VERSION="0.49";
 const STR={en:{home:"Home",events:"Events",bookings:"Bookings",profile:"Profile"},fr:{home:"Accueil",events:"Événements",bookings:"Réservations",profile:"Profil"},de:{home:"Start",events:"Events",bookings:"Buchungen",profile:"Profil"}};
 let LANG=(()=>{try{const l=localStorage.getItem("sqpc-lang");if(l==="fr"||l==="de"||l==="en")return l;}catch(err){}const n=String((navigator.languages&&navigator.languages[0])||navigator.language||"en").slice(0,2).toLowerCase();return n==="fr"||n==="de"?n:"en";})();
 const t=k=>(STR[LANG]&&STR[LANG][k])||STR.en[k]||k;
@@ -2697,7 +2697,7 @@ const A={
   pass(id){S.sheet={type:"pass",regId:id};render(true);},
   regdetail(id){S.sheet={type:"pass",regId:id};render(true);},
   cancelreg(id){S.sheet={type:"cancel",regId:id};render(true);},
-  docancel(id){const r=DB.regs.find(x=>x.id===id);const e=ev(r.eventId);const late=nowDate()>cancelDeadline(e);r.status="cancelled";r.cancelledOn=S.today;if(r.payment==="paid"&&!late)r.refundDue=true;persist(r);
+  docancel(id){const r=DB.regs.find(x=>x.id===id);const e=ev(r.eventId);const late=nowDate()>cancelDeadline(e);r.status="cancelled";r.cancelledOn=S.today;if(r.payment==="paid"&&!late)r.refundDue=true;persist(r);notifyMail(r.id,"cancelled",1500);
     let msg="Registration cancelled";if(DB.settings.autoPromote&&waitOf(e).length){promote(waitOf(e)[0].id);msg+=" · next member promoted";}
     S.sheet=null;toast(msg);render(true);},
   joinwait(id){S.sheet={type:"joinwait",evId:id};render(true);},
