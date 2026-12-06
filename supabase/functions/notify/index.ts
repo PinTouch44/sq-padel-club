@@ -92,6 +92,8 @@ Deno.serve(async (req) => {
       const first = md.first || "";
       const d1 = await admin.from("bookings").delete().filter("data->>uid", "eq", caller.id);
       if (d1.error) return json({ error: String(d1.error.message) }, 500);
+      await admin.from("seats").delete().filter("data->>uid", "eq", caller.id);
+      await admin.from("newsletter").delete().filter("data->>uid", "eq", caller.id);
       const d2 = await admin.auth.admin.deleteUser(caller.id);
       if (d2.error) return json({ error: String(d2.error.message) }, 500);
       try {
